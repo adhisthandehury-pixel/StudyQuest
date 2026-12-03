@@ -362,7 +362,8 @@ async function callAuth(payload) {
 
     try {
       values.username = values.username.trim().toLowerCase();
-
+      console.log("Submitted username:", JSON.stringify(values.username));
+console.log("Username valid:", /^[a-z0-9_]{3,24}$/.test(values.username));
       let result;
 
       if (mode === "register") {
