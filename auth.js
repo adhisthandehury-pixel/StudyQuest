@@ -252,28 +252,45 @@
       .addEventListener("submit", handleSubmit);
   }
 
-  async function callAuth(payload) {
-    const { data, error } = await supabase.functions.invoke(
-      "studyquest-auth",
-      { body: payload }
+ 
+async function callAuth(payload) {
+  const { data, error } = await supabase.functions.invoke(
+    "studyquest-auth",
+    { body: payload }
+  );
+
+  if (error) {
+    let details = data;
+
+    if (!details && error.context instanceof Response) {
+      try {
+        details = await error.context.clone().json();
+      } catch (_) {
+        details = await error.context.clone().text();
+      }
+    }
+
+    console.error("AUTH HTTP ERROR:", error);
+    console.error("AUTH SERVER RESPONSE:", details);
+
+    throw new Error(
+      details?.error ||
+      error.message ||
+      "Authentication request failed."
     );
-
-    if (error) {
-      throw new Error(
-        data?.error || error.message || "Authentication request failed."
-      );
-    }
-
-    if (!data) {
-      throw new Error("The authentication server returned no response.");
-    }
-
-    if (data.error || !data.success) {
-      throw new Error(data.error || "Authentication failed.");
-    }
-
-    return data;
   }
+
+  if (!data) {
+    throw new Error("The authentication server returned no response.");
+  }
+
+  if (data.error || !data.success) {
+    throw new Error(data.error || "Authentication failed.");
+  }
+
+  return data;
+}
+
 
   async function establishSession(session) {
     if (!session?.access_token || !session?.refresh_token) {
