@@ -6,7 +6,8 @@
    Saves progress locally in this browser.
    ========================================================= */
 
-const STORAGE_KEY = "studyquest_neon_v1";
+const STORAGE_KEY = 
+   window.STUDYQUEST_STORAGE_KEY || "studyquest_neon_v1";
 
 const DEFAULT_STATE = {
   profile: {
