@@ -4331,4 +4331,101 @@ $("page-friends").addEventListener("click", event => {
 });
 
 /* END STUDYQUEST FRIENDS SYSTEM */
+/* =========================================
+   STUDYQUEST ACCOUNT DELETION
+========================================= */
 
+const deleteAccountButton = $("deleteAccountButton");
+
+if (deleteAccountButton) {
+  deleteAccountButton.addEventListener("click", async () => {
+    const password = $("deleteAccountPassword").value;
+    const confirmation = $("deleteAccountConfirmation").value.trim();
+    const eraseProgress = $("deleteLocalProgress").checked;
+    const status = $("deleteAccountStatus");
+
+    if (!password) {
+      status.textContent = "Please enter your current password.";
+      return;
+    }
+
+    if (confirmation !== "DELETE") {
+      status.textContent = 'Please type DELETE exactly to confirm.';
+      return;
+    }
+
+    const supabase = window.studyQuestSupabase;
+
+    if (!supabase) {
+      status.textContent = "Supabase connection unavailable.";
+      return;
+    }
+
+    if (!window.confirm(
+      "Are you absolutely sure? Your account and shared conversations will be permanently deleted."
+    )) {
+      return;
+    }
+
+    deleteAccountButton.disabled = true;
+    deleteAccountButton.textContent = "Deleting account...";
+    status.textContent = "Verifying your account...";
+
+    try {
+      // Capture the user ID before the server deletes the account.
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+
+      if (sessionError || !sessionData.session?.user) {
+        throw new Error("Your session has expired. Please sign in again.");
+      }
+
+      const userId = sessionData.session.user.id;
+
+      const { data, error } = await supabase.functions.invoke(
+        "studyquest-delete-account",
+        {
+          body: {
+            password: password,
+            confirmation: confirmation
+          }
+        }
+      );
+
+      if (error) throw error;
+
+      if (!data?.success) {
+        throw new Error(data?.error || "Account deletion failed.");
+      }
+
+      // Only erase this account's local progress if requested.
+      if (eraseProgress) {
+        localStorage.removeItem(
+          "studyquest_neon_v1_user_" + userId
+        );
+      }
+
+      status.textContent = "Account deleted. Returning to the login screen...";
+
+      // Clear the local login session.
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch (_) {
+        // The account may already have been deleted on the server.
+      }
+
+      window.location.reload();
+
+    } catch (error) {
+      console.error("Account deletion error:", error);
+
+      status.textContent =
+        error.message || "Something went wrong. Please try again.";
+
+      deleteAccountButton.disabled = false;
+      deleteAccountButton.textContent = "Permanently Delete My Account";
+    }
+  });
+}
+
+/* END STUDYQUEST ACCOUNT DELETION */
