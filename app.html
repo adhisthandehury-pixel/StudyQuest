@@ -12419,6 +12419,7 @@ body[data-shop-theme="theme_crystal"] .stat-icon {
     <button data-page="timer"><span>⏳</span>Focus Timer</button>
     <button data-page="ai"><span>🤖</span>StudyQuest AI</button>
     <button data-page="friends"><span>👥</span>Friends</button>
+    <button data-page="settings"><span>⚙️</span>Settings</button>
   </nav></div>
   <div class="tip">🌱 <strong>Small steps count</strong><p>Learn at your own pace. Take breaks, celebrate progress, and keep going.</p></div>
 </aside>
@@ -13213,7 +13214,62 @@ body[data-shop-theme="theme_crystal"] .stat-icon {
   </div>
 
   <div id="friendsStatus" class="notice" hidden></div>
+<div class="page" id="page-settings">
+  <div class="section-header">
+    <h1>Account Settings</h1>
+    <p>Manage your StudyQuest account.</p>
+  </div>
 
+  <div class="card" style="max-width:650px;">
+    <h2 style="color:#ff6b6b;">Delete Account</h2>
+
+    <p>
+      This permanently deletes your account, profile, friendships,
+      messages, conversations and uploaded chat images.
+    </p>
+
+    <p>
+      <strong>Important:</strong> Shared conversations will also
+      disappear for the friends you chatted with. This cannot be undone.
+    </p>
+
+    <label for="deleteAccountPassword">Current password</label>
+    <input
+      id="deleteAccountPassword"
+      type="password"
+      placeholder="Enter your current password"
+      autocomplete="current-password"
+    >
+
+    <label for="deleteAccountConfirmation">Type DELETE to confirm</label>
+    <input
+      id="deleteAccountConfirmation"
+      type="text"
+      placeholder="Type DELETE"
+      autocomplete="off"
+    >
+
+    <label style="display:flex;gap:10px;align-items:center;margin-top:16px;">
+      <input id="deleteLocalProgress" type="checkbox">
+      Also erase my StudyQuest progress saved in this browser
+    </label>
+
+    <p style="font-size:13px;opacity:.75;">
+      Your study progress is kept unless you select that checkbox.
+    </p>
+
+    <button
+      id="deleteAccountButton"
+      class="btn"
+      style="background:#d93652;color:white;margin-top:12px;"
+      type="button"
+    >
+      Permanently Delete My Account
+    </button>
+
+    <p id="deleteAccountStatus" role="status" style="margin-top:12px;"></p>
+  </div>
+</div>
 </section>
 <section class="page" id="page-timer">
   <div class="section-title"><div><h2>⏳ Focus Timer</h2><p>One calm session at a time. Breaks are part of learning.</p></div></div>
