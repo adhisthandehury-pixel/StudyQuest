@@ -238,7 +238,7 @@ function showPage(pageName) {
   if (pageName === "papers") renderPapers();
   if (pageName === "quests") renderQuests();
   if (pageName === "shop") renderShop();
-
+  if (pageName === "friends") loadFriendsPage();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -4032,3 +4032,303 @@ renderShop();
 applyShopAppearance();
 
 /* =============== END STAR SHOP SYSTEM 2.0 =============== */
+
+/* =========================================
+   STUDYQUEST FRIENDS SYSTEM
+========================================= */
+
+const friendsSupabase = window.studyQuestSupabase;
+
+let friendsCurrentUser = null;
+let friendsData = [];
+let friendsBusy = false;
+
+function friendsStatus(message, isError = false) {
+  const box = $("friendsStatus");
+  if (!box) return;
+
+  box.hidden = !message;
+  box.textContent = message;
+  box.className = isError ? "notice warn" : "notice good";
+}
+
+async function loadFriendsPage() {
+  if (!friendsSupabase) {
+    friendsStatus("Supabase connection unavailable.", true);
+    return;
+  }
+
+  friendsStatus("Loading your learning circle...");
+
+  try {
+    const { data: userData, error: userError } =
+      await friendsSupabase.auth.getUser();
+
+    if (userError || !userData.user) {
+      throw new Error("Please sign in again.");
+    }
+
+    friendsCurrentUser = userData.user;
+
+    const { data, error } = await friendsSupabase.rpc(
+      "get_studyquest_friend_data"
+    );
+
+    if (error) throw error;
+
+    friendsData = data || [];
+
+    renderFriendsPage();
+    friendsStatus("");
+
+  } catch (error) {
+    console.error("Friends loading error:", error);
+    friendsStatus(
+      error.message || "Could not load your friends.",
+      true
+    );
+  }
+}
+
+function renderFriendsPage() {
+  const incoming = friendsData.filter(
+    item => item.connection_type === "incoming"
+  );
+
+  const outgoing = friendsData.filter(
+    item => item.connection_type === "outgoing"
+  );
+
+  const friends = friendsData.filter(
+    item => item.connection_type === "friend"
+  );
+
+  $("incomingFriendCount").textContent = incoming.length;
+  $("outgoingFriendCount").textContent = outgoing.length;
+  $("friendCount").textContent = friends.length;
+
+  $("incomingFriendRequests").innerHTML =
+    incoming.length
+      ? incoming.map(item => `
+          <div class="list-item">
+            <div>
+              <strong>${escapeHTML(item.display_name)}</strong>
+              <div class="muted smalltext">
+                @${escapeHTML(item.username)}
+              </div>
+            </div>
+            <div class="row">
+              <button class="btn small"
+                data-friend-action="accept"
+                data-request-id="${escapeHTML(item.request_id)}">
+                Accept
+              </button>
+              <button class="btn ghost small"
+                data-friend-action="reject"
+                data-request-id="${escapeHTML(item.request_id)}">
+                Reject
+              </button>
+            </div>
+          </div>
+        `).join("")
+      : '<div class="empty">No incoming requests.</div>';
+
+  $("outgoingFriendRequests").innerHTML =
+    outgoing.length
+      ? outgoing.map(item => `
+          <div class="list-item">
+            <div>
+              <strong>${escapeHTML(item.display_name)}</strong>
+              <div class="muted smalltext">
+                @${escapeHTML(item.username)}
+              </div>
+            </div>
+            <span class="pill">Pending</span>
+          </div>
+        `).join("")
+      : '<div class="empty">No pending requests.</div>';
+
+  $("friendList").innerHTML =
+    friends.length
+      ? friends.map(item => `
+          <div class="list-item">
+            <div>
+              <strong>💜 ${escapeHTML(item.display_name)}</strong>
+              <div class="muted smalltext">
+                @${escapeHTML(item.username)}
+              </div>
+            </div>
+            <span class="pill">Friend</span>
+          </div>
+        `).join("")
+      : '<div class="empty">Your learning circle is waiting for you.</div>';
+}
+
+async function searchStudyQuestFriends() {
+  const input = $("friendSearchInput");
+  const results = $("friendSearchResults");
+
+  const query = input.value.trim().toLowerCase();
+
+  if (!/^[a-z0-9_]{3,24}$/.test(query)) {
+    results.innerHTML =
+      '<div class="empty">Enter 3–24 valid username characters.</div>';
+    return;
+  }
+
+  results.innerHTML =
+    '<div class="empty">Searching learners...</div>';
+
+  try {
+    const { data, error } = await friendsSupabase.rpc(
+      "search_studyquest_users",
+      { search_text: query }
+    );
+
+    if (error) throw error;
+
+    if (!data || !data.length) {
+      results.innerHTML =
+        '<div class="empty">No learners found.</div>';
+      return;
+    }
+
+    results.innerHTML = data.map(user => {
+      const existing = friendsData.find(
+        item => item.user_id === user.user_id
+      );
+
+      let action = "";
+
+      if (existing?.connection_type === "friend") {
+        action = '<span class="pill">Already friends</span>';
+      } else if (existing?.connection_type === "outgoing") {
+        action = '<span class="pill">Request pending</span>';
+      } else if (existing?.connection_type === "incoming") {
+        action = '<span class="pill">Request received</span>';
+      } else {
+        action = `
+          <button class="btn small"
+            data-friend-action="send"
+            data-user-id="${escapeHTML(user.user_id)}">
+            Add friend
+          </button>
+        `;
+      }
+
+      return `
+        <div class="list-item">
+          <div>
+            <strong>${escapeHTML(user.display_name)}</strong>
+            <div class="muted smalltext">
+              @${escapeHTML(user.username)}
+            </div>
+          </div>
+          ${action}
+        </div>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Friend search error:", error);
+    results.innerHTML =
+      '<div class="empty">Search failed. Please try again.</div>';
+  }
+}
+
+async function sendStudyQuestFriendRequest(userId) {
+  if (friendsBusy) return;
+
+  friendsBusy = true;
+
+  try {
+    const { error } = await friendsSupabase
+      .from("friend_requests")
+      .insert({
+        from_user: friendsCurrentUser.id,
+        to_user: userId
+      });
+
+    if (error) throw error;
+
+    showToast("💜 Friend request sent!");
+    await loadFriendsPage();
+    await searchStudyQuestFriends();
+
+  } catch (error) {
+    console.error("Friend request error:", error);
+    friendsStatus(
+      error.message || "Could not send friend request.",
+      true
+    );
+  } finally {
+    friendsBusy = false;
+  }
+}
+
+async function respondToStudyQuestFriendRequest(
+  requestId,
+  response
+) {
+  if (friendsBusy) return;
+
+  friendsBusy = true;
+
+  try {
+    const { error } = await friendsSupabase
+      .from("friend_requests")
+      .update({ status: response })
+      .eq("id", requestId);
+
+    if (error) throw error;
+
+    showToast(
+      response === "accepted"
+        ? "💜 Friend request accepted!"
+        : "Friend request declined."
+    );
+
+    await loadFriendsPage();
+
+  } catch (error) {
+    console.error("Friend response error:", error);
+    friendsStatus(
+      error.message || "Could not update friend request.",
+      true
+    );
+  } finally {
+    friendsBusy = false;
+  }
+}
+
+$("friendSearchButton").addEventListener(
+  "click",
+  searchStudyQuestFriends
+);
+
+$("friendSearchInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    searchStudyQuestFriends();
+  }
+});
+
+$("page-friends").addEventListener("click", event => {
+  const button = event.target.closest("[data-friend-action]");
+  if (!button || button.disabled) return;
+
+  const action = button.dataset.friendAction;
+
+  if (action === "send") {
+    sendStudyQuestFriendRequest(button.dataset.userId);
+  }
+
+  if (action === "accept" || action === "reject") {
+    respondToStudyQuestFriendRequest(
+      button.dataset.requestId,
+      action === "accept" ? "accepted" : "rejected"
+    );
+  }
+});
+
+/* END STUDYQUEST FRIENDS SYSTEM */
+
